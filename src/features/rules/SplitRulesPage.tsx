@@ -17,9 +17,10 @@ import { api, errorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { pickNum } from '../../lib/pick'
+import { useSalaryBaseline } from './useSalaryBaseline'
 import { KycBanner } from '../kyc/KycBanner'
 import { useKycGate } from '../kyc/useKycGate'
-import { destinationName, ruleAmount } from './allocation'
+import { allocatedByOthers, destinationName, ruleAmount } from './allocation'
 import { IncomeModal } from './IncomeModal'
 import { RuleFormModal, type RulePreset } from './RuleFormModal'
 
@@ -147,13 +148,15 @@ function IconBtn({ label, onClick, children, danger }: { label: string; onClick:
 function SummaryCard({ onEditIncome }: { onEditIncome: () => void }) {
   const q = useRulesSummary()
   const income = useIncome()
+  const { salary: baseline } = useSalaryBaseline()
+  const rules = useRules()
   return (
     <Card>
       <CardHeader title="Monthly allocation" action={<Button variant="ghost" size="sm" onClick={onEditIncome}>{income.data ? 'Edit income' : 'Set income'}</Button>} />
       <QueryState query={q} loading={<SkeletonRows rows={1} />}>
         {(s) => {
-          const salary = pickNum(s, 'monthlySalary', 'salary', 'baseline', 'monthlyIncome') ?? 0
-          const allocated = pickNum(s, 'totalAllocated', 'allocated') ?? 0
+          const salary = baseline
+          const allocated = pickNum(s, 'totalAllocated', 'allocated') ?? allocatedByOthers(rules.data ?? [], salary)
           const remaining = pickNum(s, 'remainder', 'remaining') ?? salary - allocated
           if (!salary) return <EmptyState title="Add your monthly salary" description="We use it to check your rules never allocate more than you earn." action={<Button size="sm" onClick={onEditIncome}>Set income</Button>} />
           const pct = Math.min(100, (allocated / salary) * 100)
@@ -183,8 +186,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 /** Run Now: preview what would move, require explicit confirmation, then show the server's result. */
 function RunNowModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const rules = useRules({ status: 'active' })
-  const summary = useRulesSummary()
-  const salary = pickNum(summary.data, 'monthlySalary', 'salary') ?? 0
+  const { salary } = useSalaryBaseline()
   const run = useApiMutation(() => api<Record<string, unknown>>('/split-runs', { method: 'POST' }), MONEY_KEYS)
   useEffect(() => { if (open) run.reset() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const result = run.data as Record<string, unknown> | undefined

@@ -54,7 +54,7 @@ export function LoginPage() {
         </div>
         <div className="flex items-center justify-between text-sm">
           <label className="flex items-center gap-2 text-ink-2">
-            <input type="checkbox" className="size-4 accent-[var(--color-brand)]" {...register('rememberMe')} />
+            <input type="checkbox" className="size-5 accent-[var(--color-brand)]" {...register('rememberMe')} />
             Remember me for 30 days
           </label>
           <Link to="/forgot-password" className="font-medium text-brand hover:underline">Forgot password?</Link>

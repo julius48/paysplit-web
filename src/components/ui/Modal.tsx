@@ -27,7 +27,7 @@ export function Modal({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/50 backdrop-blur-[2px]" />
         <Dialog.Content
           className={clsx(
-            'fixed top-1/2 left-1/2 z-50 flex max-h-[92vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl bg-white shadow-2xl',
+            'fixed top-1/2 left-1/2 z-50 flex max-h-[92dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl bg-white shadow-2xl',
             size === 'sm' ? 'max-w-[420px]' : size === 'lg' ? 'max-w-[680px]' : 'max-w-[540px]',
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}

@@ -18,6 +18,7 @@ import { WalletIcon } from '../destinations/walletStyle'
 import { Donut } from './Donut'
 import { SalaryAccountModal } from './SalaryAccountModal'
 import { WelcomeModal } from './WelcomeModal'
+import { useDerivedSummary } from './useDerivedSummary'
 
 export function DashboardPage() {
   const me = useMe()
@@ -70,16 +71,17 @@ export function DashboardPage() {
 function SummaryRow({ data, loading }: { data: unknown; loading: boolean }) {
   const [hidden, setHidden] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
-  const balance = pickNum(data, 'salaryAccount.balance', 'balance', 'salaryAccountBalance', 'salaryBalance')
-  const accNo = pickStr(data, 'salaryAccount.accountNumber', 'accountNumber')
-  const accName = pickStr(data, 'salaryAccount.accountName', 'accountName')
-  const allocated = pickNum(data, 'splitAllocation.amount', 'splitAllocation.total', 'splitAllocation.totalAllocated', 'totalAllocated', 'allocated')
-  const rulesRunning = pickNum(data, 'splitAllocation.activeRules', 'splitAllocation.count', 'splitAllocation.rulesCount', 'activeRules')
-  const allocPct = pickNum(data, 'splitAllocation.percentOfSalary', 'splitAllocation.percent', 'allocatedPercent')
-  const walletsTotal = pickNum(data, 'wallets.total', 'wallets.totalBalance', 'walletsTotal', 'totalInWallets')
-  const walletCount = pickNum(data, 'wallets.count', 'wallets.active', 'wallets.activeCount', 'walletCount')
-  const targetWallets = pickNum(data, 'wallets.targetCount', 'wallets.withTarget', 'targetWallets')
-  const nextRun = pickStr(data, 'nextSplitRun.date', 'nextSplitRun.expectedDate', 'nextSplitRun', 'nextSplitDate', 'nextRun.date')
+  const d = useDerivedSummary()
+  const balance = pickNum(data, 'salaryAccount.balance', 'balance', 'salaryAccountBalance', 'salaryBalance') ?? d.balance
+  const accNo = pickStr(data, 'salaryAccount.accountNumber', 'accountNumber') ?? d.accountNumber
+  const accName = pickStr(data, 'salaryAccount.accountName', 'accountName') ?? d.accountName
+  const allocated = pickNum(data, 'splitAllocation.amount', 'splitAllocation.total', 'splitAllocation.totalAllocated', 'totalAllocated', 'allocated') ?? d.allocated
+  const rulesRunning = pickNum(data, 'splitAllocation.activeRules', 'splitAllocation.count', 'splitAllocation.rulesCount', 'activeRules') ?? d.activeRules
+  const allocPct = pickNum(data, 'splitAllocation.percentOfSalary', 'splitAllocation.percent', 'allocatedPercent') ?? d.allocatedPct
+  const walletsTotal = pickNum(data, 'wallets.total', 'wallets.totalBalance', 'walletsTotal', 'totalInWallets') ?? d.walletsTotal
+  const walletCount = pickNum(data, 'wallets.count', 'wallets.active', 'wallets.activeCount', 'walletCount') ?? d.walletCount
+  const targetWallets = pickNum(data, 'wallets.targetCount', 'wallets.withTarget', 'targetWallets') ?? d.targetWallets
+  const nextRun = pickStr(data, 'nextSplitRun.date', 'nextSplitRun.expectedDate', 'nextSplitRun', 'nextSplitDate', 'nextRun.date') ?? d.nextRun
   const fundStatus = pickStr(data, 'nextSplitRun.fundStatus', 'nextSplitRun.status', 'fundStatus')
 
   if (loading)
@@ -106,11 +108,11 @@ function SummaryRow({ data, loading }: { data: unknown; loading: boolean }) {
         <SalaryAccountModal open={accountOpen} onOpenChange={setAccountOpen} />
       </div>
       <StatCard title="Split Allocation" to="/split-rules" value={formatMoney(allocated)}>
-        <span>{rulesRunning ?? 0} split running</span>
+        <span>{rulesRunning ?? 0} {rulesRunning === 1 ? 'split' : 'splits'} running</span>
         {allocPct !== undefined && <span className="flex items-center gap-1 text-success"><ArrowUp className="size-3.5" aria-hidden />{allocPct}% of Salary</span>}
       </StatCard>
       <StatCard title="Total in Wallets" to="/destinations" value={formatMoney(walletsTotal)}>
-        <span>{walletCount ?? 0} active wallets</span>
+        <span>{walletCount ?? 0} active {walletCount === 1 ? 'wallet' : 'wallets'}</span>
         <span>{targetWallets ?? 0} target wallets</span>
       </StatCard>
       <StatCard title="Expected Next Split Run" to="/split-rules" value={nextRun ? formatDate(nextRun) : 'Not scheduled'}>
@@ -175,16 +177,17 @@ function RecentActivity() {
 
 function SalaryPartition() {
   const q = useRulesSummary()
+  const d = useDerivedSummary()
   return (
     <Card>
       <CardHeader title="Salary Partition" action={<Link to="/split-rules" className="flex items-center gap-1 text-sm text-brand hover:underline">See rules <ChevronRight className="size-4" aria-hidden /></Link>} />
       <QueryState query={q} loading={<SkeletonRows rows={2} />}>
         {(s) => {
-          const salary = pickNum(s, 'monthlySalary', 'salary', 'baseline', 'monthlyIncome') ?? 0
-          const allocated = pickNum(s, 'totalAllocated', 'allocated') ?? 0
+          const salary = pickNum(s, 'monthlySalary', 'salary', 'baseline', 'monthlyIncome', 'income.monthlyAmount') ?? d.salary ?? 0
+          const allocated = pickNum(s, 'totalAllocated', 'allocated') ?? d.allocated ?? 0
           const remaining = pickNum(s, 'remainder', 'remaining') ?? Math.max(0, salary - allocated)
-          const wallets = pickNum(s, 'wallets', 'walletTotal', 'byDestination.wallet', 'toWallets')
-          const bens = pickNum(s, 'beneficiaries', 'beneficiaryTotal', 'byDestination.beneficiary', 'toBeneficiaries')
+          const wallets = pickNum(s, 'wallets', 'walletTotal', 'byDestination.wallet', 'toWallets') ?? d.toWallets
+          const bens = pickNum(s, 'beneficiaries', 'beneficiaryTotal', 'byDestination.beneficiary', 'toBeneficiaries') ?? d.toBeneficiaries
           const leftPct = salary > 0 ? Math.round((remaining / salary) * 100) : 0
           if (!salary)
             return <EmptyState title="Set your monthly salary" description="Add your income so we can show how it is partitioned." action={<Link className="text-sm font-medium text-brand hover:underline" to="/split-rules">Go to split rules</Link>} />

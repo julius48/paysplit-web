@@ -27,6 +27,8 @@ html {
   color: var(--color-ink);
   background: var(--color-canvas);
   -webkit-font-smoothing: antialiased;
+  /* Keep focused elements clear of the sticky 64px header (WCAG 2.4.11). */
+  scroll-padding-top: 5rem;
 }
 
 /* Visible focus for every interactive element (WCAG 2.4.7 / 2.4.11). */

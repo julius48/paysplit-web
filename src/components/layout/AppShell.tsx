@@ -6,6 +6,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useMe, useNotifications } from '../../api/hooks'
 import { useAuth } from '../../features/auth/AuthProvider'
 import { Logo } from './Logo'
+import { RouteFocus } from './RouteFocus'
 
 const NAV = [
   { to: '/', label: 'Dashboard', end: true },
@@ -21,6 +22,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh bg-canvas">
+      <RouteFocus />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow">
         Skip to main content
       </a>
@@ -106,10 +108,17 @@ function UserMenu() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
+  const trigger = useRef<HTMLButtonElement>(null)
+
   useEffect(() => {
     if (!open) return
-    const onDoc = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    ref.current?.querySelector<HTMLElement>('[data-menu-item]')?.focus()
+    const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      trigger.current?.focus()
+    }
     document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onKey)
     return () => {
@@ -122,14 +131,14 @@ function UserMenu() {
   const avatar = me?.profileImageUrl ?? me?.avatarUrl
 
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex h-10 items-center gap-2 rounded-xl border border-line px-2 hover:bg-canvas sm:px-3">
+    <div ref={ref} className="relative" onBlur={(e) => { if (!ref.current?.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
+      <button ref={trigger} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="user-menu" aria-label={`Account menu${me?.firstName ? `, ${me.firstName}` : ''}`} className="flex h-10 items-center gap-2 rounded-xl border border-line px-2 hover:bg-canvas sm:px-3">
         {avatar ? <img src={avatar} alt="" className="size-6 rounded-full object-cover" /> : <span className="grid size-6 place-items-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand" aria-hidden>{initials}</span>}
         <span className="hidden text-sm sm:inline">{me?.firstName ?? 'Account'}</span>
         <ChevronDown className="size-4 text-muted" aria-hidden />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-56 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
+        <div id="user-menu" className="absolute right-0 z-40 mt-2 w-56 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
           <div className="px-3 py-2 text-xs text-muted">{me?.email}</div>
           <MenuItem icon={<Settings className="size-4" />} onClick={() => { setOpen(false); navigate('/settings') }}>Settings</MenuItem>
           <MenuItem icon={<ShieldCheck className="size-4" />} onClick={() => { setOpen(false); navigate('/kyc') }}>Verification</MenuItem>
@@ -142,7 +151,7 @@ function UserMenu() {
 
 function MenuItem({ icon, children, onClick }: { icon: React.ReactNode; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button role="menuitem" onClick={onClick} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-canvas">
+    <button data-menu-item onClick={onClick} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-canvas">
       <span aria-hidden className="text-muted">{icon}</span>
       {children}
     </button>

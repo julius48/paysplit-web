@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { MONEY_KEYS, useApiMutation, useBeneficiaries, useRules, useRulesSummary, useWallets } from '../../api/hooks'
+import { MONEY_KEYS, useApiMutation, useBeneficiaries, useRules, useWallets } from '../../api/hooks'
 import type { SplitRule } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Input, Select } from '../../components/ui/Field'
@@ -12,7 +12,7 @@ import { FormError } from '../../components/ui/FormError'
 import { Modal } from '../../components/ui/Modal'
 import { api, ApiError } from '../../lib/api'
 import { formatMoney, koboToInput, parseMoneyToKobo, percentOf } from '../../lib/money'
-import { pickNum } from '../../lib/pick'
+import { useSalaryBaseline } from './useSalaryBaseline'
 import { allocatedByOthers } from './allocation'
 
 export interface RulePreset {
@@ -47,8 +47,7 @@ export function RuleFormModal({ open, onOpenChange, rule, preset }: { open: bool
   const wallets = useWallets()
   const bens = useBeneficiaries()
   const rules = useRules()
-  const summary = useRulesSummary()
-  const salary = pickNum(summary.data, 'monthlySalary', 'salary', 'baseline', 'monthlyIncome') ?? 0
+  const { salary } = useSalaryBaseline()
   const [step, setStep] = useState<'form' | 'review'>('form')
 
   const { register, handleSubmit, watch, reset, setValue, setError, formState: { errors } } = useForm<V>({ resolver: zodResolver(schema) })
@@ -184,7 +183,7 @@ export function RuleFormModal({ open, onOpenChange, rule, preset }: { open: bool
           </div>
 
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={v.status === 'active'} onChange={(e) => setValue('status', e.target.checked ? 'active' : 'paused')} />
+            <input type="checkbox" className="size-5 accent-[var(--color-brand)]" checked={v.status === 'active'} onChange={(e) => setValue('status', e.target.checked ? 'active' : 'paused')} />
             Active — include this rule in the next split
           </label>
 

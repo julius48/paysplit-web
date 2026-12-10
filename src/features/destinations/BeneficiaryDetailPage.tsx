@@ -58,7 +58,7 @@ export function BeneficiaryDetailPage() {
                       <dt className="text-muted">Account number</dt>
                       <dd className="flex items-center gap-2 font-medium">
                         {showAcc ? b.accountNumber : maskAccount(b.accountNumber)}
-                        <button onClick={() => setShowAcc((s) => !s)} className="rounded p-1 text-muted hover:text-ink" aria-label={showAcc ? 'Hide account number' : 'Show account number'} aria-pressed={showAcc}>
+                        <button onClick={() => setShowAcc((s) => !s)} className="rounded-lg p-1.5 text-muted hover:text-ink" aria-label={showAcc ? 'Hide account number' : 'Show account number'} aria-pressed={showAcc}>
                           {showAcc ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
                         </button>
                       </dd>

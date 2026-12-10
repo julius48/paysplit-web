@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../../components/layout/Logo'
+import { setDocumentTitle } from '../../components/layout/RouteFocus'
 
 /** Dark hero backdrop with the form in a white panel, as in the Figma auth modals. */
 export function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  useEffect(() => setDocumentTitle(title), [title])
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_at_bottom_left,#0e3a5c_0%,#05080c_55%,#000_100%)] px-4 py-8 sm:py-14">
       <header className="mx-auto mb-8 flex max-w-[1200px] items-center justify-between">
