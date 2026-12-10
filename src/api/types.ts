@@ -127,6 +127,7 @@ export interface SplitRule {
   amount?: number
   status: 'active' | 'paused' | 'draft' | string
   createdAt?: string
+  updatedAt?: string
 }
 
 export interface SplitSummary {

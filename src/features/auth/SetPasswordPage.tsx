@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Field'
 import { FormError } from '../../components/ui/FormError'
 import { api, ApiError } from '../../lib/api'
-import { AuthLayout } from './AuthLayout'
+import { AuthActions, AuthLayout } from './AuthLayout'
 import { extractToken, useAuth } from './AuthProvider'
 import { PasswordRules } from './PasswordRules'
 import { newPasswordForm } from './schemas'
@@ -33,13 +33,17 @@ export function SetPasswordPage() {
   if (!state?.setupToken) return <Navigate to="/signup" replace />
 
   return (
-    <AuthLayout title="Create a password" subtitle="Step 3 of 3 · Keep your account secure">
-      <form noValidate onSubmit={handleSubmit((v) => setPassword.mutate(v))} className="flex flex-col gap-4">
-        <FormError error={setPassword.error} />
-        <Input label="Password" type="password" autoComplete="new-password" error={errors.password?.message} {...register('password')} />
-        <PasswordRules value={watch('password')} />
-        <Input label="Confirm password" type="password" autoComplete="new-password" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
-        <Button type="submit" size="lg" block loading={setPassword.isPending}>Create account</Button>
+    <AuthLayout title="Set your password" subtitle="Create a password to secure your account">
+      <form noValidate onSubmit={handleSubmit((v) => setPassword.mutate(v))} className="flex flex-col">
+        <div className="flex flex-col gap-4">
+          <FormError error={setPassword.error} />
+          <Input label="Password" type="password" autoComplete="new-password" placeholder="******" error={errors.password?.message} {...register('password')} />
+          <PasswordRules value={watch('password')} />
+          <Input label="Confirm Password" type="password" autoComplete="new-password" placeholder="******" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
+        </div>
+        <AuthActions>
+          <Button type="submit" size="lg" block loading={setPassword.isPending}>Confirm</Button>
+        </AuthActions>
       </form>
     </AuthLayout>
   )

@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Field'
 import { FormError } from '../../components/ui/FormError'
 import { api } from '../../lib/api'
-import { AuthLayout } from './AuthLayout'
+import { AuthActions, AuthLayout, AuthLink } from './AuthLayout'
 import { emailSchema } from './schemas'
 
 const name = (what: string) => z.string().trim().min(1, `Enter your ${what}`).max(50, `${what[0].toUpperCase() + what.slice(1)} is too long`)
@@ -25,18 +25,23 @@ export function SignupPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Step 1 of 3 · Tell us who you are"
-      footer={<>Already have an account? <Link className="font-medium text-brand hover:underline" to="/login">Sign in</Link></>}
+      title="Create an account"
+      subtitle="Enter your email to create account"
+      footer={<>Already have an account?&nbsp; <AuthLink to="/login">Sign in</AuthLink></>}
     >
-      <form noValidate onSubmit={handleSubmit((v) => signup.mutate(v))} className="flex flex-col gap-4">
-        <FormError error={signup.error} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="First name" autoComplete="given-name" error={errors.firstName?.message} {...register('firstName')} />
-          <Input label="Last name" autoComplete="family-name" error={errors.lastName?.message} {...register('lastName')} />
+      <form noValidate onSubmit={handleSubmit((v) => signup.mutate(v))} className="flex flex-col">
+        <div className="flex flex-col gap-4">
+          <FormError error={signup.error} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="First Name" autoComplete="given-name" placeholder="Enter first name" error={errors.firstName?.message} {...register('firstName')} />
+            <Input label="Last Name" autoComplete="family-name" placeholder="Enter last name" error={errors.lastName?.message} {...register('lastName')} />
+          </div>
+          {/* Figma says "Email or phone number"; the API signs up by email only. */}
+          <Input label="Email" type="email" autoComplete="email" placeholder="Enter your email" error={errors.email?.message} {...register('email')} />
         </div>
-        <Input label="Email address" type="email" autoComplete="email" placeholder="name@example.com" error={errors.email?.message} {...register('email')} />
-        <Button type="submit" size="lg" block loading={signup.isPending}>Continue</Button>
+        <AuthActions>
+          <Button type="submit" size="lg" block loading={signup.isPending}>Confirm</Button>
+        </AuthActions>
       </form>
     </AuthLayout>
   )

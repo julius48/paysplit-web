@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import clsx from 'clsx'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
@@ -15,26 +14,33 @@ import { api } from '../../lib/api'
 import { koboToInput, parseMoneyToKobo } from '../../lib/money'
 import { unwrap } from '../../lib/list'
 import { ACCENTS } from './walletStyle'
+import { StepFrame, type StepMode } from '../setup/StepFrame'
 
 const COLORS = Object.keys(ACCENTS) as AccentColor[]
 const schema = z.object({
   name: z.string().trim().min(1, 'Name your wallet, e.g. “Rent fund”').max(60),
   categoryId: z.string().min(1, 'Choose a category'),
   accentColor: z.enum(COLORS as [AccentColor, ...AccentColor[]]),
-  targetAmount: z.string().refine((v) => v.trim() === '' || (parseMoneyToKobo(v) ?? 0) > 0, 'Enter a valid target greater than ₦0, or leave it empty'),
+  targetAmount: z.string(),
+  noTarget: z.boolean(),
+}).superRefine((v, ctx) => {
+  if (v.noTarget) return
+  const k = parseMoneyToKobo(v.targetAmount)
+  if (!v.targetAmount.trim()) ctx.addIssue({ code: 'custom', path: ['targetAmount'], message: 'Enter a target, or tick “No Targeted Amount”' })
+  else if (k === null || k <= 0) ctx.addIssue({ code: 'custom', path: ['targetAmount'], message: 'Enter a valid amount greater than ₦0' })
 })
 type V = z.infer<typeof schema>
 
-export function WalletFormModal({ open, onOpenChange, wallet }: { open: boolean; onOpenChange: (o: boolean) => void; wallet?: Wallet | null }) {
+export function WalletFormModal({ open, onOpenChange, wallet, onDelete, step }: { open: boolean; onOpenChange: (o: boolean) => void; wallet?: Wallet | null; onDelete?: () => void; step?: StepMode }) {
   const cats = useCategories()
   const navigate = useNavigate()
   const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<V>({ resolver: zodResolver(schema) })
   useEffect(() => {
-    if (open) reset({ name: wallet?.name ?? '', categoryId: wallet?.category?.id ?? wallet?.categoryId ?? '', accentColor: wallet?.accentColor ?? 'blue', targetAmount: koboToInput(wallet?.targetAmount) })
+    if (open) reset({ name: wallet?.name ?? '', categoryId: wallet?.category?.id ?? wallet?.categoryId ?? '', accentColor: wallet?.accentColor ?? 'green', targetAmount: koboToInput(wallet?.targetAmount), noTarget: !!wallet && !wallet.targetAmount })
   }, [open, wallet, reset])
 
   const save = useApiMutation((v: V) => {
-    const body = { name: v.name.trim(), categoryId: v.categoryId, accentColor: v.accentColor, targetAmount: v.targetAmount.trim() ? parseMoneyToKobo(v.targetAmount) : null }
+    const body = { name: v.name.trim(), categoryId: v.categoryId, accentColor: v.accentColor, targetAmount: v.noTarget ? null : parseMoneyToKobo(v.targetAmount) }
     return wallet ? api(`/wallets/${wallet.id}`, { method: 'PATCH', body }) : api('/wallets', { method: 'POST', body })
   }, MONEY_KEYS)
 
@@ -43,47 +49,59 @@ export function WalletFormModal({ open, onOpenChange, wallet }: { open: boolean;
       save.mutate(v, {
         onSuccess: (res) => {
           toast.success(wallet ? 'Wallet updated' : 'Wallet created')
-          onOpenChange(false)
           const created = unwrap<Record<string, unknown>>(res)
           const id = (created?.wallet as Wallet | undefined)?.id ?? (created?.id as string | undefined)
+          if (step) return step.onSaved(id)
+          onOpenChange(false)
           if (andRule && id) navigate(`/split-rules?create=1&walletId=${id}`)
         },
       }),
     )()
 
   const color = watch('accentColor')
+  const noTarget = watch('noTarget')
+  const form = (
+      <form noValidate className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
+        <div className="sm:col-span-2 empty:hidden"><FormError error={save.error} /></div>
+        <Input label="Wallet Name *" placeholder="e.g Children school fees" error={errors.name?.message} {...register('name')} />
+        <Select label="Select Category" placeholder={cats.isPending ? 'Loading categories…' : 'Select category'} error={errors.categoryId?.message ?? (cats.isError ? 'Could not load categories. Close and try again.' : undefined)} {...register('categoryId')}>
+          {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </Select>
+        <div className="flex flex-col gap-2">
+          <Input label="Budget Target Amount (₦)" inputMode="decimal" placeholder="e.g ₦1,500,000" disabled={noTarget} error={errors.targetAmount?.message} {...register('targetAmount')} />
+          <label className="flex items-center gap-2 text-sm font-medium text-label">
+            <input type="checkbox" className="size-4 rounded border-field accent-[var(--color-brand)]" {...register('noTarget', { onChange: (e) => e.target.checked && setValue('targetAmount', '') })} />
+            No Targeted Amount
+          </label>
+        </div>
+        <Select label="Accent Color" leading={<span className="block size-[31px] rounded-full" style={{ background: ACCENTS[color ?? 'green'].solid }} />} {...register('accentColor')}>
+          {COLORS.map((c) => <option key={c} value={c}>{ACCENTS[c].label}</option>)}
+        </Select>
+      </form>
+  )
+  if (step) return <StepFrame title={step.title} footer={step.actions({ submit: () => submit(false), pending: save.isPending })}>{form}</StepFrame>
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title={wallet ? 'Edit wallet' : 'Create New Wallet'}
-      description="Wallets hold money PaySplit sets aside from your salary. A target is just a goal — it never locks your funds."
+      size="lg"
+      decorated
+      title={wallet ? 'Edit Wallet' : 'Create New Wallet'}
       footer={
-        <>
-          <Button variant="secondary" onClick={() => submit(false)} disabled={save.isPending}>Save Wallet</Button>
-          {!wallet && <Button onClick={() => submit(true)} loading={save.isPending}>Save &amp; Create Split Rule</Button>}
-          {wallet && <Button onClick={() => submit(false)} loading={save.isPending}>Save changes</Button>}
-        </>
+        wallet ? (
+          <>
+            {onDelete ? <Button variant="secondary" onClick={onDelete}>Delete Wallet</Button> : <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>}
+            <Button onClick={() => submit(false)} loading={save.isPending}>Save</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={() => submit(false)} disabled={save.isPending}>Save</Button>
+            <Button onClick={() => submit(true)} loading={save.isPending}>Create Rule</Button>
+          </>
+        )
       }
     >
-      <form noValidate className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
-        <FormError error={save.error} />
-        <Input label="Wallet name" error={errors.name?.message} {...register('name')} />
-        <Select label="Category" placeholder={cats.isPending ? 'Loading categories…' : 'Select a category'} error={errors.categoryId?.message ?? (cats.isError ? 'Could not load categories. Close and try again.' : undefined)} {...register('categoryId')}>
-          {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </Select>
-        <Input label="Target amount" optional inputMode="decimal" prefix="₦" placeholder="1,500,000" error={errors.targetAmount?.message} {...register('targetAmount')} />
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">Accent colour</legend>
-          <div className="flex flex-wrap gap-2">
-            {COLORS.map((c) => (
-              <label key={c} className={clsx('grid size-9 cursor-pointer place-items-center rounded-full ring-offset-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand', ACCENTS[c].solid, color === c && 'ring-2 ring-ink')}>
-                <input type="radio" className="sr-only" value={c} checked={color === c} onChange={() => setValue('accentColor', c)} aria-label={c} />
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </form>
+      {form}
     </Modal>
   )
 }

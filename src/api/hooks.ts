@@ -37,7 +37,7 @@ const day = 24 * 60 * 60 * 1000
 
 // ---------- reference data ----------
 export const useCountries = () =>
-  useQuery({ queryKey: qk.countries, queryFn: () => api<Country[]>('/kyc/countries'), staleTime: day })
+  useQuery({ queryKey: qk.countries, queryFn: () => api<unknown>('/kyc/countries').then((r) => toPage<Country>(r).items), staleTime: day })
 export const useCategories = () =>
   useQuery({ queryKey: qk.categories, queryFn: () => api<unknown>('/categories').then((r) => toPage<Category>(r).items), staleTime: day })
 export const useBanks = () =>
@@ -105,7 +105,7 @@ export const useTransactions = (filters: TxFilters) =>
     queryFn: () => api<unknown>('/transactions', { query: { ...filters } }).then((r) => toPage<Transaction>(r, filters.limit)),
     placeholderData: keepPreviousData,
   })
-export const useTransaction = (id: string) => useQuery({ queryKey: qk.transaction(id), queryFn: () => api<Transaction>(`/transactions/${id}`).then(unwrap<Transaction>) })
+export const useTransaction = (id: string) => useQuery({ enabled: !!id, queryKey: qk.transaction(id), queryFn: () => api<Transaction>(`/transactions/${id}`).then(unwrap<Transaction>) })
 
 // ---------- notifications ----------
 export const useNotifications = () =>

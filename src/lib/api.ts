@@ -59,6 +59,7 @@ export function setUnauthorizedHandler(fn: () => void) {
 
 export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query, signal } = opts
+  if (import.meta.env.DEV && import.meta.env.VITE_MOCK === '1') return (await import('../mocks/handlers')).mock(path, method, body, query) as Promise<T>
   const token = opts.token ?? getToken()
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`

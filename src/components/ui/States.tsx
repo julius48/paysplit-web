@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { AlertTriangle, Inbox, Loader2, WifiOff } from 'lucide-react'
+import { AlertTriangle, Loader2, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ApiError, errorMessage } from '../../lib/api'
 import { Button } from './Button'
@@ -28,15 +28,14 @@ export function SkeletonRows({ rows = 4, label = 'Loading' }: { rows?: number; l
   )
 }
 
+/** Figma empty state: plain centred title + description, optional small action. */
 export function EmptyState({ title, description, action, icon }: { title: string; description?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand" aria-hidden>
-        {icon ?? <Inbox className="size-6" />}
-      </div>
-      <p className="font-medium text-ink">{title}</p>
-      {description && <p className="max-w-sm text-sm text-muted">{description}</p>}
-      {action}
+    <div className="flex flex-col items-center gap-1 px-6 py-12 text-center">
+      {icon && <div className="mb-2" aria-hidden>{icon}</div>}
+      <p className="text-lg text-black">{title}</p>
+      {description && <p className="max-w-xs text-sm text-black">{description}</p>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   )
 }

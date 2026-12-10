@@ -1,9 +1,10 @@
 import clsx from 'clsx'
 
 /** Filter pills ("All / Active / Paused"). A radio group so arrow keys and screen readers behave. */
+/** Figma "Tab / Outline Menu": #F9F9F9 track, selected tab tinted with a white border. */
 export function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-canvas p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full self-start overflow-x-auto rounded-[14px] bg-panel p-[3px]">
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -22,7 +23,7 @@ export function Segmented<T extends string>({ label, value, onChange, options }:
               onChange(next.value)
               ;(e.currentTarget.parentElement?.querySelectorAll('button')[options.indexOf(next)] as HTMLButtonElement | undefined)?.focus()
             }}
-            className={clsx('min-h-8 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors', active ? 'bg-white font-medium text-ink shadow-sm' : 'text-ink-2 hover:text-ink')}
+            className={clsx('shrink-0 whitespace-nowrap rounded-xl border px-3 py-2 text-sm leading-[1.5] transition-colors', active ? 'border-white bg-[#0000000d] font-medium text-black' : 'border-transparent text-[#888] hover:text-ink')}
           >
             {o.label}
           </button>

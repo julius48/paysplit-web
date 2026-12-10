@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { CheckCircle2, Loader2 } from 'lucide-react'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
@@ -8,12 +7,14 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { MONEY_KEYS, useApiMutation, useBanks, useCategories } from '../../api/hooks'
 import { Button } from '../../components/ui/Button'
-import { Input, Select, Textarea } from '../../components/ui/Field'
+import { Input, Select } from '../../components/ui/Field'
+import { MaskIcon } from '../../components/ui/MaskIcon'
 import { FormError } from '../../components/ui/FormError'
 import { Modal } from '../../components/ui/Modal'
 import { api, errorMessage } from '../../lib/api'
 import { unwrap } from '../../lib/list'
 import { pickStr } from '../../lib/pick'
+import { StepFrame, type StepMode } from '../setup/StepFrame'
 
 const schema = z.object({
   bankCode: z.string().min(1, 'Choose the bank'),
@@ -24,7 +25,7 @@ const schema = z.object({
 type V = z.infer<typeof schema>
 
 /** Add a recipient. The account name is looked up from the bank before saving (PRD FR-12). */
-export function BeneficiaryFormModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function BeneficiaryFormModal({ open, onOpenChange, step }: { open: boolean; onOpenChange: (o: boolean) => void; step?: StepMode }) {
   const banks = useBanks()
   const cats = useCategories()
   const navigate = useNavigate()
@@ -48,44 +49,56 @@ export function BeneficiaryFormModal({ open, onOpenChange }: { open: boolean; on
       save.mutate(v, {
         onSuccess: (res) => {
           toast.success('Beneficiary saved')
-          onOpenChange(false)
           const r = unwrap<Record<string, unknown>>(res)
           const id = (r?.beneficiary as { id?: string } | undefined)?.id ?? (r?.id as string | undefined)
+          if (step) return step.onSaved(id)
+          onOpenChange(false)
           if (andRule && id) navigate(`/split-rules?create=1&beneficiaryId=${id}`)
         },
       }),
     )()
 
   const canSave = !!accountName && !resolve.isPending
+  const form = (
+      <form noValidate className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
+        <div className="sm:col-span-2 empty:hidden"><FormError error={save.error} /></div>
+        <div className="sm:col-span-2">
+          <Select label="Bank Name *" placeholder={banks.isPending ? 'Loading banks…' : 'e.g Access bank'} error={errors.bankCode?.message ?? (banks.isError ? 'Could not load banks. Close and try again.' : undefined)} {...register('bankCode')}>
+            {banks.data?.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Input label="Account  Number (10 Digits)" inputMode="numeric" maxLength={10} autoComplete="off" placeholder="e.g 1234567898" error={errors.accountNumber?.message} {...register('accountNumber')} />
+          <div aria-live="polite" className="min-h-5 text-sm">
+            {resolve.isPending && <span className="text-ink-2">Checking account…</span>}
+            {accountName && <span className="flex items-center gap-2 text-[#0f9523]">{accountName} <MaskIcon name="tick-circle-bold" size={16} /></span>}
+            {resolve.isError && <span className="text-danger-badge">{errorMessage(resolve.error)}</span>}
+          </div>
+        </div>
+        <Select label="Select Category" placeholder="Select category" error={errors.categoryId?.message} {...register('categoryId')}>
+          {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </Select>
+        <div className="sm:col-span-2">
+          <Input label="Payment Narration / Reference Note (optional)" placeholder="e.g., payment for rent" error={errors.narration?.message} {...register('narration')} />
+        </div>
+      </form>
+  )
+  if (step) return <StepFrame title={step.title} boxed={step.boxed} footer={step.actions({ submit: () => submit(false), pending: save.isPending, disabled: !canSave })}>{form}</StepFrame>
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title="Add Recipient / Beneficiary"
-      description="Saving a beneficiary doesn’t send any money. Transfers only happen through your split rules."
+      size="lg"
+      decorated
+      title="Add Recipient/Beneficiary"
       footer={
         <>
-          <Button variant="secondary" disabled={!canSave} onClick={() => submit(false)} loading={save.isPending}>Save Beneficiary</Button>
-          <Button disabled={!canSave} onClick={() => submit(true)} loading={save.isPending}>Save &amp; Create Split Rule</Button>
+          <Button variant="secondary" disabled={!canSave} onClick={() => submit(false)} loading={save.isPending}>Save</Button>
+          <Button disabled={!canSave} onClick={() => submit(true)} loading={save.isPending}>Create Rule</Button>
         </>
       }
     >
-      <form noValidate className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
-        <FormError error={save.error} />
-        <Select label="Bank name" placeholder={banks.isPending ? 'Loading banks…' : 'Select bank'} error={errors.bankCode?.message ?? (banks.isError ? 'Could not load banks. Close and try again.' : undefined)} {...register('bankCode')}>
-          {banks.data?.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
-        </Select>
-        <Input label="Account number" inputMode="numeric" maxLength={10} autoComplete="off" error={errors.accountNumber?.message} {...register('accountNumber')} />
-        <div aria-live="polite" className="min-h-6 text-sm">
-          {resolve.isPending && <span className="flex items-center gap-2 text-muted"><Loader2 className="size-4 animate-spin" aria-hidden /> Checking account…</span>}
-          {accountName && <span className="flex items-center gap-2 font-medium text-success"><CheckCircle2 className="size-4" aria-hidden /> {accountName}</span>}
-          {resolve.isError && <span className="text-danger">{errorMessage(resolve.error)}</span>}
-        </div>
-        <Select label="Category" placeholder="Select a category" error={errors.categoryId?.message} {...register('categoryId')}>
-          {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </Select>
-        <Textarea label="Narration" optional placeholder="e.g. Monthly upkeep" error={errors.narration?.message} {...register('narration')} />
-      </form>
+      {form}
     </Modal>
   )
 }

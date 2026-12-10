@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -8,8 +7,9 @@ import { z } from 'zod'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Field'
 import { FormError } from '../../components/ui/FormError'
+import { Icon } from '../../components/ui/Icon'
 import { api, ApiError } from '../../lib/api'
-import { AuthLayout } from './AuthLayout'
+import { AuthActions, AuthLayout, AuthLink } from './AuthLayout'
 import { extractToken, useAuth } from './AuthProvider'
 import { emailSchema } from './schemas'
 
@@ -39,27 +39,31 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to manage your salary splits."
-      footer={<>New to PaySplit? <Link className="font-medium text-brand hover:underline" to="/signup">Create an account</Link></>}
+      title="Welcome back!"
+      subtitle="Please enter your details, to log in to your account"
+      footer={<>Don’t have an account? <AuthLink to="/signup">Create One</AuthLink></>}
     >
-      <form noValidate onSubmit={handleSubmit((v) => login.mutate(v))} className="flex flex-col gap-4">
-        <FormError error={login.error instanceof ApiError && login.error.code === 'ACCOUNT_SETUP_INCOMPLETE' ? null : login.error} />
-        <Input label="Email address" type="email" autoComplete="email" placeholder="name@example.com" error={errors.email?.message} {...register('email')} />
-        <div className="relative">
-          <Input label="Password" type={show ? 'text' : 'password'} autoComplete="current-password" error={errors.password?.message} className="pr-12" {...register('password')} />
-          <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-[34px] right-2 rounded-lg p-2 text-muted hover:text-ink" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
-            {show ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
-          </button>
+      <form noValidate onSubmit={handleSubmit((v) => login.mutate(v))} className="flex flex-col">
+        <div className="flex flex-col gap-4">
+          <FormError error={login.error instanceof ApiError && login.error.code === 'ACCOUNT_SETUP_INCOMPLETE' ? null : login.error} />
+          <Input label="Email" type="email" autoComplete="email" placeholder="Enter your email" error={errors.email?.message} {...register('email')} />
+          <div className="relative">
+            <Input label="Password" type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="******" error={errors.password?.message} className="pr-12" {...register('password')} />
+            <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-[44px] right-3 rounded-lg p-1 hover:bg-panel" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+              <Icon name="eye-field" size={24} className={show ? 'opacity-50' : undefined} />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center justify-between text-sm">
-          <label className="flex items-center gap-2 text-ink-2">
-            <input type="checkbox" className="size-5 accent-[var(--color-brand)]" {...register('rememberMe')} />
-            Remember me for 30 days
+        <div className="mt-5 flex items-center justify-between gap-3 text-sm leading-5 font-medium">
+          <label className="flex items-center gap-2 text-label">
+            <input type="checkbox" className="size-4 rounded border-field accent-[var(--color-brand)]" {...register('rememberMe')} />
+            Remember for 30 days
           </label>
-          <Link to="/forgot-password" className="font-medium text-brand hover:underline">Forgot password?</Link>
+          <Link to="/forgot-password" className="text-brand hover:underline">Forgot password</Link>
         </div>
-        <Button type="submit" size="lg" block loading={login.isPending}>Sign in</Button>
+        <AuthActions>
+          <Button type="submit" size="lg" block loading={login.isPending}>Confirm</Button>
+        </AuthActions>
       </form>
     </AuthLayout>
   )

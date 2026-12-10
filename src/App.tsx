@@ -8,12 +8,12 @@ import { SignupPage } from './features/auth/SignupPage'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { SetPasswordPage } from './features/auth/SetPasswordPage'
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
+import { LandingPage } from './features/auth/Landing'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 
 // Route-level code splitting: the dashboard loads first, everything else on demand.
 const KycPage = lazy(() => import('./features/kyc/KycPage').then((m) => ({ default: m.KycPage })))
 const TransactionsPage = lazy(() => import('./features/transactions/TransactionsPage').then((m) => ({ default: m.TransactionsPage })))
-const TransactionDetailPage = lazy(() => import('./features/transactions/TransactionDetailPage').then((m) => ({ default: m.TransactionDetailPage })))
 const SplitRulesPage = lazy(() => import('./features/rules/SplitRulesPage').then((m) => ({ default: m.SplitRulesPage })))
 const DestinationsPage = lazy(() => import('./features/destinations/DestinationsPage').then((m) => ({ default: m.DestinationsPage })))
 const WalletDetailPage = lazy(() => import('./features/destinations/WalletDetailPage').then((m) => ({ default: m.WalletDetailPage })))
@@ -27,6 +27,7 @@ const router = createBrowserRouter([
   {
     element: <RedirectIfAuthed />,
     children: [
+      { path: '/welcome', element: <LandingPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
       { path: '/signup/verify', element: <VerifyEmailPage /> },
@@ -44,7 +45,7 @@ const router = createBrowserRouter([
           { path: '/', element: <DashboardPage /> },
           { path: '/kyc', element: page(<KycPage />) },
           { path: '/transactions', element: page(<TransactionsPage />) },
-          { path: '/transactions/:id', element: page(<TransactionDetailPage />) },
+          { path: '/transactions/:id', element: page(<TransactionsPage />) },
           { path: '/split-rules', element: page(<SplitRulesPage />) },
           { path: '/destinations', element: page(<DestinationsPage />) },
           { path: '/destinations/wallets/:id', element: page(<WalletDetailPage />) },

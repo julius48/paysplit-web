@@ -1,10 +1,12 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import clsx from 'clsx'
-import { Bell, ChevronDown, LogOut, Menu, Settings, ShieldCheck, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Menu, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useMe, useNotifications } from '../../api/hooks'
-import { useAuth } from '../../features/auth/AuthProvider'
+import { Icon } from '../ui/Icon'
+import { AccountModal } from './AccountModal'
+import { Avatar } from './Avatar'
 import { Logo } from './Logo'
 import { RouteFocus } from './RouteFocus'
 
@@ -15,9 +17,15 @@ const NAV = [
   { to: '/split-rules', label: 'Split Rules' },
 ]
 
+const iconBtn = 'relative grid size-10 place-items-center rounded-xl border border-line bg-white hover:bg-panel'
+
+/** Figma "Navigation": 63px white bar, brand left, tabs centred (active: 4px #33A7F5 underline), utilities right. */
 export function AppShell() {
   const location = useLocation()
+  const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const { data: me } = useMe()
   useEffect(() => setMobileOpen(false), [location.pathname])
 
   return (
@@ -26,21 +34,19 @@ export function AppShell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow">
         Skip to main content
       </a>
-      <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-9">
-          <Link to="/" aria-label="PaySplit dashboard">
+      <header className="sticky top-0 z-30 border-b border-line bg-white">
+        <div className="flex h-[63px] items-center justify-between gap-4 px-4 sm:px-9">
+          <Link to="/" aria-label="PaySplit dashboard" className="lg:w-[216px]">
             <Logo />
           </Link>
           <nav aria-label="Main" className="hidden h-full md:block">
-            <ul className="flex h-full items-stretch gap-1">
+            <ul className="flex h-full items-stretch">
               {NAV.map((n) => (
                 <li key={n.to} className="flex">
                   <NavLink
                     to={n.to}
                     end={n.end}
-                    className={({ isActive }) =>
-                      clsx('flex items-center border-b-[3px] px-3 text-sm transition-colors', isActive ? 'border-brand-accent font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink')
-                    }
+                    className={({ isActive }) => clsx('flex items-center border-b-4 px-3 pt-1 text-sm text-ink', isActive ? 'border-brand font-semibold' : 'border-transparent hover:border-line')}
                   >
                     {n.label}
                   </NavLink>
@@ -48,31 +54,38 @@ export function AppShell() {
               ))}
             </ul>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-3 lg:w-[216px]">
+            <button className={clsx(iconBtn, 'hidden sm:grid')} aria-label="Search transactions" onClick={() => navigate('/transactions?focus=search')}>
+              <Icon name="search" size={20} />
+            </button>
             <NotificationBell />
-            <UserMenu />
-            <button className="grid size-10 place-items-center rounded-xl border border-line md:hidden" aria-label="Open menu" onClick={() => setMobileOpen(true)}>
+            <button onClick={() => setAccountOpen(true)} className="flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 hover:bg-panel" aria-label={`Account${me?.firstName ? `, ${me.firstName}` : ''}`} aria-haspopup="dialog">
+              <Avatar src={me?.profileImageUrl ?? me?.avatarUrl} name={[me?.firstName, me?.lastName].join(' ')} />
+              <span className="hidden text-sm text-ink sm:inline">{me?.firstName ?? 'Account'}</span>
+            </button>
+            <button className={clsx(iconBtn, 'md:hidden')} aria-label="Open menu" onClick={() => setMobileOpen(true)}>
               <Menu className="size-5" aria-hidden />
             </button>
           </div>
         </div>
       </header>
+      <AccountModal open={accountOpen} onOpenChange={setAccountOpen} />
 
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-[#0c111d]/60" />
           <Dialog.Content className="fixed inset-y-0 right-0 z-50 w-72 bg-white p-5 shadow-xl" aria-describedby={undefined}>
             <div className="mb-6 flex items-center justify-between">
-              <Dialog.Title className="text-lg font-semibold">Menu</Dialog.Title>
-              <Dialog.Close className="rounded-lg p-2 hover:bg-canvas" aria-label="Close menu">
+              <Dialog.Title className="text-lg font-medium">Menu</Dialog.Title>
+              <Dialog.Close className="rounded-lg p-2 hover:bg-panel" aria-label="Close menu">
                 <X className="size-5" aria-hidden />
               </Dialog.Close>
             </div>
             <nav aria-label="Main">
               <ul className="flex flex-col gap-1">
-                {[...NAV, { to: '/notifications', label: 'Notifications' }, { to: '/settings', label: 'Settings' }].map((n) => (
+                {[...NAV, { to: '/notifications', label: 'Notifications' }, { to: '/settings', label: 'Profile & Setting' }].map((n) => (
                   <li key={n.to}>
-                    <NavLink to={n.to} end={'end' in n} className={({ isActive }) => clsx('block rounded-xl px-4 py-3', isActive ? 'bg-brand-soft font-semibold text-brand' : 'text-ink hover:bg-canvas')}>
+                    <NavLink to={n.to} end={'end' in n} className={({ isActive }) => clsx('block rounded-xl px-4 py-3 text-sm', isActive ? 'bg-brand-soft font-semibold text-ink' : 'text-ink hover:bg-panel')}>
                       {n.label}
                     </NavLink>
                   </li>
@@ -83,7 +96,7 @@ export function AppShell() {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <main id="main" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-16 focus:outline-none sm:px-9">
+      <main id="main" tabIndex={-1} className="pb-10 focus:outline-none">
         <Outlet />
       </main>
     </div>
@@ -94,66 +107,9 @@ function NotificationBell() {
   const { data } = useNotifications()
   const unread = (data ?? []).filter((n) => !(n.read ?? n.isRead ?? n.readAt)).length
   return (
-    <Link to="/notifications" className="relative grid size-10 place-items-center rounded-xl border border-line hover:bg-canvas" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
-      <Bell className="size-5" aria-hidden />
-      {unread > 0 && <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white" aria-hidden>{unread > 9 ? '9+' : unread}</span>}
+    <Link to="/notifications" className={iconBtn} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
+      <Icon name="notification" size={20} />
+      {unread > 0 && <span className="absolute top-2 right-2.5 size-2 rounded-full bg-danger ring-2 ring-white" aria-hidden />}
     </Link>
-  )
-}
-
-function UserMenu() {
-  const { data: me } = useMe()
-  const { signOut } = useAuth()
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  const trigger = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    ref.current?.querySelector<HTMLElement>('[data-menu-item]')?.focus()
-    const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      trigger.current?.focus()
-    }
-    document.addEventListener('mousedown', onDoc)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDoc)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  const initials = `${me?.firstName?.[0] ?? ''}${me?.lastName?.[0] ?? ''}`.toUpperCase() || '·'
-  const avatar = me?.profileImageUrl ?? me?.avatarUrl
-
-  return (
-    <div ref={ref} className="relative" onBlur={(e) => { if (!ref.current?.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
-      <button ref={trigger} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="user-menu" aria-label={`Account menu${me?.firstName ? `, ${me.firstName}` : ''}`} className="flex h-10 items-center gap-2 rounded-xl border border-line px-2 hover:bg-canvas sm:px-3">
-        {avatar ? <img src={avatar} alt="" className="size-6 rounded-full object-cover" /> : <span className="grid size-6 place-items-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand" aria-hidden>{initials}</span>}
-        <span className="hidden text-sm sm:inline">{me?.firstName ?? 'Account'}</span>
-        <ChevronDown className="size-4 text-muted" aria-hidden />
-      </button>
-      {open && (
-        <div id="user-menu" className="absolute right-0 z-40 mt-2 w-56 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
-          <div className="px-3 py-2 text-xs text-muted">{me?.email}</div>
-          <MenuItem icon={<Settings className="size-4" />} onClick={() => { setOpen(false); navigate('/settings') }}>Settings</MenuItem>
-          <MenuItem icon={<ShieldCheck className="size-4" />} onClick={() => { setOpen(false); navigate('/kyc') }}>Verification</MenuItem>
-          <MenuItem icon={<LogOut className="size-4" />} onClick={async () => { setOpen(false); await signOut(); navigate('/login') }}>Sign out</MenuItem>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function MenuItem({ icon, children, onClick }: { icon: React.ReactNode; children: React.ReactNode; onClick: () => void }) {
-  return (
-    <button data-menu-item onClick={onClick} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-canvas">
-      <span aria-hidden className="text-muted">{icon}</span>
-      {children}
-    </button>
   )
 }

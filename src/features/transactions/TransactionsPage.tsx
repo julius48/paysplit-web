@@ -1,21 +1,25 @@
-import { Download, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTransactions, type TxFilters } from '../../api/hooks'
 import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
-import { Input, Select } from '../../components/ui/Field'
-import { PageHeader } from '../../components/ui/PageHeader'
-import { Segmented } from '../../components/ui/Segmented'
-import { EmptyState, QueryState } from '../../components/ui/States'
+import { Icon } from '../../components/ui/Icon'
+import { PageBody, PageHeader } from '../../components/ui/PageHeader'
+import { ErrorState, Skeleton } from '../../components/ui/States'
+import { FilterTabs, Pagination, SearchField, TableCard } from '../../components/ui/Table'
 import { TransactionList } from './TransactionList'
+import { TransactionReceiptModal } from './TransactionReceiptModal'
 import { useExportCsv } from './useExportCsv'
 
 const LIMIT = 10
 
-/** Filters live in the URL so a filtered view can be bookmarked, shared and survives refresh. */
+/**
+ * Figma "Transactions": Transaction & Splits History with search, type filter and pagination.
+ * Filters live in the URL so a view can be bookmarked and survives refresh; /transactions/:id opens the receipt.
+ */
 export function TransactionsPage() {
   const [params, setParams] = useSearchParams()
+  const { id } = useParams()
+  const navigate = useNavigate()
   const filters: TxFilters = {
     type: (params.get('type') as TxFilters['type']) ?? 'all',
     status: params.get('status') ?? '',
@@ -43,54 +47,77 @@ export function TransactionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
 
+  // The nav search button lands here with ?focus=search.
+  const searchRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (params.get('focus') === 'search') {
+      searchRef.current?.focus()
+      const next = new URLSearchParams(params)
+      next.delete('focus')
+      setParams(next, { replace: true })
+    }
+  }, [params, setParams])
+
   const q = useTransactions(filters)
   const exportCsv = useExportCsv()
   const { page = 1, limit = LIMIT, ...exportFilters } = filters
-  const dateError = filters.from && filters.to && filters.from > filters.to ? 'The start date must be before the end date' : undefined
+  const items = q.data?.items ?? []
+  const total = q.data?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / limit))
+  const hasFilters = !!(filters.search || filters.status || filters.from || filters.to || filters.type !== 'all')
+  const qs = params.toString()
 
   return (
     <>
       <PageHeader
         title="Transactions"
         crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Transactions' }]}
-        actions={<Button variant="secondary" onClick={() => exportCsv.mutate(exportFilters)} loading={exportCsv.isPending}><Download className="size-4" aria-hidden /> Export Statement CSV</Button>}
+        actions={
+          <Button size="md" onClick={() => exportCsv.mutate(exportFilters)} loading={exportCsv.isPending}>
+            <Icon name="export" size={16} /> Export Statement CSV
+          </Button>
+        }
       />
-      <Card className="overflow-hidden">
-        <div className="grid gap-4 border-b border-line p-5 lg:grid-cols-[auto_1fr] lg:items-end">
-          <Segmented label="Transaction type" value={filters.type ?? 'all'} onChange={(v) => set({ type: v })} options={[{ value: 'all', label: 'All' }, { value: 'salary', label: 'Salary' }, { value: 'wallet', label: 'Wallet' }, { value: 'beneficiary', label: 'Beneficiary' }]} />
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Input label="Search" placeholder="Description or reference" prefix={<Search className="size-4" />} value={search} onChange={(e) => setSearch(e.target.value)} type="search" />
-            <Select label="Status" value={filters.status} onChange={(e) => set({ status: e.target.value })}>
-              <option value="">Any status</option>
-              <option value="success">Success</option>
-              <option value="pending">Pending</option>
-              <option value="failed">Failed</option>
-              <option value="reversed">Reversed</option>
-            </Select>
-            <Input label="From" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set({ from: e.target.value })} />
-            <Input label="To" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} error={dateError} />
+      <PageBody>
+        <TableCard
+          title="Transaction & Splits History"
+          tools={
+            <>
+              <SearchField value={search} onChange={setSearch} label="Search transactions" inputRef={searchRef} />
+              <FilterTabs label="Transaction type" value={filters.type ?? 'all'} onChange={(v) => set({ type: v })} options={[{ value: 'all', label: 'All' }, { value: 'wallet', label: 'Wallet' }, { value: 'beneficiary', label: 'Beneficiary' }]} />
+            </>
+          }
+          footer={
+            items.length ? (
+              <>
+                <span>Showing {items.length} of {total.toLocaleString('en-US')} activity entries</span>
+                <Pagination page={page} totalPages={pages} onPage={(p) => set({ page: p })} />
+              </>
+            ) : undefined
+          }
+        >
+          <div aria-busy={q.isFetching} aria-live="polite">
+            {q.isPending ? (
+              <div className="flex flex-col gap-2 p-4" role="status" aria-label="Loading transactions">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+            ) : q.isError ? (
+              <ErrorState error={q.error} onRetry={() => q.refetch()} />
+            ) : (
+              <TransactionList
+                items={items}
+                caption="Transactions"
+                onOpen={(t) => navigate({ pathname: `/transactions/${t.id}`, search: qs })}
+                empty={
+                  <>
+                    <p className="text-lg text-ink">{hasFilters ? 'No transactions found' : 'No activity yet'}</p>
+                    <p className="text-sm text-ink-2">{hasFilters ? 'Try clearing your search or filter.' : 'Activities will be displayed here.'}</p>
+                  </>
+                }
+              />
+            )}
           </div>
-        </div>
-        <div aria-busy={q.isFetching} aria-live="polite">
-          <QueryState query={q} isEmpty={(d) => d.items.length === 0} empty={<EmptyState title="No transactions found" description={filters.search || filters.status || filters.from ? 'Try clearing some filters.' : 'Transactions appear here once your salary arrives and splits run.'} />}>
-            {(d) => {
-              const pages = Math.max(1, Math.ceil(d.total / limit))
-              return (
-                <>
-                  <TransactionList items={d.items} caption="Transactions" />
-                  <nav aria-label="Pagination" className="flex items-center justify-between border-t border-line px-5 py-3 text-sm">
-                    <span className="text-muted">Page {page} of {pages} · {d.total} total</span>
-                    <div className="flex gap-2">
-                      <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => set({ page: page - 1 })}>Previous</Button>
-                      <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => set({ page: page + 1 })}>Next</Button>
-                    </div>
-                  </nav>
-                </>
-              )
-            }}
-          </QueryState>
-        </div>
-      </Card>
+        </TableCard>
+      </PageBody>
+      <TransactionReceiptModal id={id ?? null} onClose={() => navigate({ pathname: '/transactions', search: qs })} />
     </>
   )
 }

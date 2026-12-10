@@ -1,19 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Camera, CheckCircle2, ChevronLeft, Circle, IdCard, RefreshCcw } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
-import { qk, useApiMutation, useCountries, useKycStatus, useMe } from '../../api/hooks'
+import { qk, useApiMutation, useCountries, useKycStatus } from '../../api/hooks'
 import type { Country, KycStatusResponse } from '../../api/types'
 import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
-import { Input, Select } from '../../components/ui/Field'
+import { Input, PrefixField, Select } from '../../components/ui/Field'
 import { FormError } from '../../components/ui/FormError'
 import { Modal } from '../../components/ui/Modal'
-import { PageHeader } from '../../components/ui/PageHeader'
+import { Icon } from '../../components/ui/Icon'
+import { MaskIcon } from '../../components/ui/MaskIcon'
+import { PageBody, PageHeader } from '../../components/ui/PageHeader'
+import { RadioCard } from '../../components/ui/RadioCard'
+import { Segmented } from '../../components/ui/Segmented'
+import profileArt from '../../assets/kyc/profile.webp'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { api } from '../../lib/api'
 import { pick } from '../../lib/pick'
@@ -66,38 +69,57 @@ export function KycPage() {
   const allDone = done.every(Boolean)
   const current = step ?? 0
 
+  const [region, setRegion] = useState<'nigeria' | 'international' | null>(null)
+  const isNigeria = region ? region === 'nigeria' : country?.region === 'nigeria' || country?.code === 'NG'
+
   return (
     <>
       <PageHeader title="Complete KYC" crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Onboarding' }]} />
-      <Card className="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,480px)_1fr]">
-        <aside className="flex flex-col items-center gap-8 rounded-2xl bg-gradient-to-b from-brand-soft to-white px-6 py-10 text-center">
-          <IdCard className="size-16 text-brand-accent" aria-hidden />
-          <ol className="flex flex-col items-center gap-5" aria-label="Verification steps">
-            {STEPS.map((label, i) => {
-              const isDone = done[i]
-              const isCurrent = i === current && !allDone
-              return (
-                <li key={label} aria-current={isCurrent ? 'step' : undefined} className={clsx('flex flex-col items-center gap-1.5 text-lg', isCurrent || isDone ? 'text-brand' : 'text-muted')}>
-                  {isDone ? <CheckCircle2 className="size-6 fill-brand text-white" aria-hidden /> : <Circle className="size-6" aria-hidden />}
-                  <span>{label}</span>
-                  <span className="sr-only">{isDone ? '(completed)' : isCurrent ? '(current step)' : '(not started)'}</span>
-                </li>
-              )
-            })}
-          </ol>
-          <p className="max-w-xs text-sm text-ink">{HINTS[current]}</p>
+      <PageBody className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+        <aside className="flex w-full shrink-0 flex-col items-center gap-10 rounded-[20px] bg-gradient-to-b from-brand-soft to-transparent px-6 py-10 text-center lg:w-[492px] lg:gap-[70px]">
+          <div className="relative size-[144px] overflow-hidden" aria-hidden>
+            <img src={profileArt} alt="" className="absolute top-[-17%] left-[-35%] h-[134%] w-[169%] max-w-none mix-blend-luminosity" />
+          </div>
+          <div className="flex flex-col items-center gap-8">
+            <ol className="flex flex-col items-center gap-5" aria-label="Verification steps">
+              {STEPS.map((label, i) => {
+                const isDone = done[i]
+                const isCurrent = i === current && !allDone
+                return (
+                  <li key={label} aria-current={isCurrent ? 'step' : undefined} className="flex flex-col items-center gap-1.5">
+                    {isDone ? (
+                      <MaskIcon name="tick-circle-bold" size={27} className="text-black" />
+                    ) : isCurrent ? (
+                      <Icon name="tick-circle-bold" size={27} />
+                    ) : (
+                      <span className="opacity-50"><Icon name="tick-circle" size={27} /></span>
+                    )}
+                    <span className={clsx('text-xl', isCurrent ? 'font-medium text-brand' : isDone ? 'text-[#727272]' : 'text-[#727272]/60')}>{label}</span>
+                    <span className="sr-only">{isDone ? '(completed)' : isCurrent ? '(current step)' : '(not started)'}</span>
+                  </li>
+                )
+              })}
+            </ol>
+            <p className="max-w-[330px] text-base text-black">{HINTS[current]}</p>
+          </div>
         </aside>
 
-        <section className="flex min-h-[520px] flex-col rounded-2xl border border-line bg-canvas/60" aria-live="polite">
-          <div className="flex h-14 items-center justify-between px-5">
-            {current > 0 && !allDone ? (
-              <button className="flex items-center gap-1 text-ink-2 hover:text-ink" onClick={() => setStep(current - 1)}>
-                <ChevronLeft className="size-4" aria-hidden /> Previous
+        <section className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-3xl border border-line bg-panel p-2" aria-live="polite">
+          <div className="flex h-[41px] items-center justify-between px-4">
+            <button
+              className="flex items-center gap-1 text-base text-ink disabled:opacity-50"
+              disabled={current === 0 || allDone}
+              onClick={() => setStep(current - 1)}
+            >
+              <Icon name="arrow-left" size={18} /> Previous
+            </button>
+            {!allDone && current < 2 && (
+              <button className="flex items-center gap-1 text-base text-brand hover:underline" onClick={() => setStep(current + 1)}>
+                Skip step <Icon name="arrow-right-blue" size={18} />
               </button>
-            ) : <span />}
-            <span className="text-sm text-muted">Step {current + 1} of 3</span>
+            )}
           </div>
-          <div className="flex flex-1 flex-col rounded-2xl border border-line bg-white p-6 sm:p-12">
+          <div className="flex min-h-[560px] flex-1 flex-col rounded-[20px] lg:min-h-[690px] border border-line bg-white p-6 sm:p-10 xl:p-[70px]">
             {status.isPending || countries.isPending ? (
               <Spinner label="Loading your verification progress" />
             ) : status.isError || countries.isError ? (
@@ -107,13 +129,13 @@ export function KycPage() {
             ) : current === 0 ? (
               <ProfileStep countries={countries.data ?? []} country={country} setCountry={setCountry} defaults={status.data} onDone={() => setStep(1)} />
             ) : current === 1 ? (
-              <IdentityStep country={country} onDone={() => setStep(2)} />
+              <IdentityStep isNigeria={isNigeria} setRegion={setRegion} country={country} onDone={() => setStep(2)} />
             ) : (
               <LivenessStep onDone={() => setApprovedOpen(true)} />
             )}
           </div>
         </section>
-      </Card>
+      </PageBody>
       <ApprovedModal open={approvedOpen} onOpenChange={setApprovedOpen} />
     </>
   )
@@ -121,9 +143,9 @@ export function KycPage() {
 
 function StepHeading({ title, sub }: { title: string; sub: string }) {
   return (
-    <div className="mb-8">
-      <h2 className="text-2xl font-medium text-ink sm:text-[28px]">{title}</h2>
-      <p className="mt-1 text-ink-2">{sub}</p>
+    <div>
+      <h2 className="text-2xl font-medium text-[#171918] sm:text-[28px]">{title}</h2>
+      <p className="mt-1 text-base leading-[25px] text-[#475467] sm:text-lg">{sub}</p>
     </div>
   )
 }
@@ -134,23 +156,46 @@ function ProfileStep({ countries, country, setCountry, defaults, onDone }: { cou
   const save = useApiMutation((v: { phoneNumber: string }) => api('/kyc/profile', { method: 'PUT', body: { countryCode: country?.code, phoneNumber: v.phoneNumber.replace(/[\s-]/g, '') } }), [qk.kyc, qk.me])
 
   return (
-    <form noValidate className="flex flex-1 flex-col" onSubmit={handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}>
+    <form noValidate className="flex flex-1 flex-col gap-[43px]" onSubmit={handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}>
       <StepHeading title="Profile Basics" sub="Select your operating region and default currency for salary processing." />
       <div className="flex flex-col gap-5">
         <FormError error={save.error} />
         <Select label="Country" value={country?.code ?? ''} onChange={(e) => { const c = countries.find((x) => x.code === e.target.value); if (c) setCountry(c) }}>
-          {countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}
+          {countries.map((c) => <option key={c.code} value={c.code}>{c.name}{c.currency ? ` (${c.currency})` : ''}</option>)}
         </Select>
-        <Input label="Mobile phone number" type="tel" autoComplete="tel-national" inputMode="tel" prefix={<span className="text-sm text-ink">{country?.dialCode}</span>} className="pl-16" placeholder="803 456 7890" error={errors.phoneNumber?.message} {...register('phoneNumber')} />
+        <PrefixField
+          label="Mobile Phone Number"
+          type="tel"
+          autoComplete="tel-national"
+          inputMode="tel"
+          placeholder="803 456 7890"
+          prefixLabel="Country dialling code"
+          prefixValue={country?.code ?? ''}
+          prefixOptions={countries.map((c) => ({ value: c.code, label: c.dialCode ?? c.code }))}
+          onPrefixChange={(code) => { const c = countries.find((x) => x.code === code); if (c) setCountry(c) }}
+          error={errors.phoneNumber?.message}
+          {...register('phoneNumber')}
+        />
       </div>
       <Button type="submit" size="lg" block className="mt-auto" loading={save.isPending}>Continue</Button>
     </form>
   )
 }
 
-function IdentityStep({ country, onDone }: { country: Country | null; onDone: () => void }) {
-  const isNigeria = country?.region === 'nigeria' || country?.code === 'NG'
-  return isNigeria ? <NigeriaIdentity onDone={onDone} /> : <InternationalIdentity country={country} onDone={onDone} />
+function IdentityStep({ isNigeria, setRegion, country, onDone }: { isNigeria: boolean; setRegion: (r: 'nigeria' | 'international') => void; country: Country | null; onDone: () => void }) {
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="mb-[43px]"><StepHeading title="Select Verification Region" sub="Provide government identification credentials corresponding to your country." /></div>
+      <fieldset className="mb-6 min-w-0">
+        <legend className="sr-only">Verification region</legend>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <RadioCard name="region" checked={isNigeria} onSelect={() => setRegion('nigeria')} title="Nigeria Identity" caption="BVN + NIN" />
+          <RadioCard name="region" checked={!isNigeria} onSelect={() => setRegion('international')} title="International ID" caption="Passport / Driver's License" />
+        </div>
+      </fieldset>
+      {isNigeria ? <NigeriaIdentity onDone={onDone} /> : <InternationalIdentity country={country} onDone={onDone} />}
+    </div>
+  )
 }
 
 function NigeriaIdentity({ onDone }: { onDone: () => void }) {
@@ -160,24 +205,24 @@ function NigeriaIdentity({ onDone }: { onDone: () => void }) {
   const verify = useApiMutation((v: { idNumber: string }) => api('/kyc/identity/nigeria', { method: 'POST', body: { method, idNumber: v.idNumber } }), [qk.kyc, qk.me])
 
   return (
-    <form noValidate className="flex flex-1 flex-col" onSubmit={handleSubmit((v) => verify.mutate(v, { onSuccess: onDone }))}>
-      <StepHeading title="Identity Verification" sub="Choose one: your Bank Verification Number or National Identification Number." />
-      <div className="flex flex-col gap-5">
+    <form noValidate className="flex flex-1 flex-col gap-[43px]" onSubmit={handleSubmit((v) => verify.mutate(v, { onSuccess: onDone }))}>
+      <div className="flex flex-col gap-1.5">
         <FormError error={verify.error} />
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">Verification method</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {(['bvn', 'nin'] as const).map((m) => (
-              <label key={m} className={clsx('flex cursor-pointer items-center gap-3 rounded-xl border p-4 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand', method === m ? 'border-brand bg-brand-soft' : 'border-line')}>
-                <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} className="accent-[var(--color-brand)]" />
-                <span className="font-medium">{m.toUpperCase()}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <Input label={method === 'bvn' ? 'BVN' : 'NIN'} inputMode="numeric" autoComplete="off" maxLength={11} hint={method === 'bvn' ? 'Dial *565*0# on your registered line to get your BVN.' : 'Your 11-digit NIN is on your NIMC slip or card.'} error={errors.idNumber?.message} {...register('idNumber')} />
+        <span className="text-sm leading-5 font-medium text-label">Select Identity Verification Method *</span>
+        <Segmented label="Identity verification method" value={method} onChange={setMethod} options={[{ value: 'bvn', label: 'Bank Verification Number (BVN)' }, { value: 'nin', label: 'National ID (NIN)' }]} />
+        <Input
+          label={method === 'bvn' ? 'BVN' : 'NIN'}
+          hideLabel
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={11}
+          placeholder="e.g,. 22234918239"
+          hint={method === 'bvn' ? 'Dial *565*0# on your registered mobile number to check BVN. Your identifier is strictly encrypted and transmitted via secure TLS to the approved verification provider. It is never logged in plaintext.' : 'Your 11-digit NIN is on your NIMC slip or card. It is encrypted and sent only to the approved verification provider.'}
+          error={errors.idNumber?.message}
+          {...register('idNumber')}
+        />
       </div>
-      <Button type="submit" size="lg" block className="mt-auto" loading={verify.isPending}>Verify identity</Button>
+      <Button type="submit" size="lg" block className="mt-auto" loading={verify.isPending}>{method === 'bvn' ? 'Verify BVN' : 'Verify NIN'}</Button>
     </form>
   )
 }
@@ -187,7 +232,7 @@ const fileSchema = z.instanceof(FileList).refine((f) => f.length === 1, 'Upload 
 function InternationalIdentity({ country, onDone }: { country: Country | null; onDone: () => void }) {
   const schema = z.object({ documentType: z.enum(['passport', 'drivers_license']), front: fileSchema, back: z.instanceof(FileList).optional() })
   type V = z.infer<typeof schema>
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<V>({ resolver: zodResolver(schema), defaultValues: { documentType: 'passport' } })
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<V>({ resolver: zodResolver(schema), defaultValues: { documentType: 'passport' } })
   const upload = useApiMutation((v: V) => {
     const fd = new FormData()
     fd.append('documentType', v.documentType)
@@ -197,25 +242,43 @@ function InternationalIdentity({ country, onDone }: { country: Country | null; o
   }, [qk.kyc, qk.me])
 
   const methods = country?.methods ?? ['passport', 'drivers_license']
+  const type = watch('documentType')
+  const front = watch('front')
   return (
-    <form noValidate className="flex flex-1 flex-col" onSubmit={handleSubmit((v) => upload.mutate(v, { onSuccess: onDone }))}>
-      <StepHeading title="Identity Verification" sub={`Upload a government-issued ID for ${country?.name ?? 'your country'}.`} />
-      <div className="flex flex-col gap-5">
+    <form noValidate className="flex flex-1 flex-col gap-[43px]" onSubmit={handleSubmit((v) => upload.mutate(v, { onSuccess: onDone }))}>
+      <div className="flex flex-col gap-1.5">
         <FormError error={upload.error} />
-        <Select label="Document type" {...register('documentType')}>
-          {methods.map((m) => <option key={m} value={m}>{m === 'passport' ? 'Passport' : 'Driver’s license'}</option>)}
-        </Select>
-        <Input label="Front of document" type="file" accept="image/png,image/jpeg" className="pt-2.5" hint="PNG or JPG, up to 2MB" error={errors.front?.message as string | undefined} {...register('front')} />
-        {watch('documentType') === 'drivers_license' && <Input label="Back of document" optional type="file" accept="image/png,image/jpeg" className="pt-2.5" {...register('back')} />}
+        <span className="text-sm leading-5 font-medium text-label">Select Identity Verification Method *</span>
+        <Segmented label="Document type" value={type} onChange={(v) => setValue('documentType', v)} options={methods.map((m) => ({ value: m as 'passport' | 'drivers_license', label: m === 'passport' ? 'Passport' : 'Driver’s License' }))} />
+        <UploadBox label={`Upload ${type === 'passport' ? 'passport photo page' : 'front of driver’s license'}`} file={front?.[0]} error={errors.front?.message as string | undefined} {...register('front')} />
+        {type === 'drivers_license' && <UploadBox label="Upload back of driver’s license (optional)" file={watch('back')?.[0]} {...register('back')} />}
       </div>
-      <Button type="submit" size="lg" block className="mt-auto" loading={upload.isPending}>Upload and continue</Button>
+      <Button type="submit" size="lg" block className="mt-auto" loading={upload.isPending}>Submit for verification</Button>
     </form>
   )
 }
 
+/** Figma upload box: dashed-free bordered card, "Click to upload or drag and drop", PNG/JPG up to 2MB. */
+const UploadBox = forwardRef<HTMLInputElement, { label: string; file?: File; error?: string } & React.InputHTMLAttributes<HTMLInputElement>>(function UploadBox({ label, file, error, ...rest }, ref) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={clsx('flex cursor-pointer flex-col items-center gap-3 rounded-xl border bg-white px-6 py-4 text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#0b74c4]', error ? 'border-danger-badge' : 'border-[#e4e7ec]')}>
+        <span className="grid size-10 place-items-center rounded-[28px] border-[6px] border-[#f9fafb] bg-[#f2f4f7]"><Icon name="upload" size={20} /></span>
+        <span className="text-sm leading-5 text-[#475467]"><span className="font-semibold text-[#202d62]">Click to upload</span> or drag and drop</span>
+        <span className="text-xs leading-[18px] text-[#475467]">{file ? file.name : 'PNG, JPG (up to 2MB)'}</span>
+        <span className="sr-only">{label}</span>
+        <input ref={ref} id={id} type="file" accept="image/png,image/jpeg" className="sr-only" aria-invalid={!!error || undefined} {...rest} />
+      </label>
+      {error && <p role="alert" className="text-sm font-medium text-danger-badge">{error}</p>}
+    </div>
+  )
+})
+
 /** Camera capture with a file-upload fallback (no camera, or permission denied). */
 function LivenessStep({ onDone }: { onDone: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const bgRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const [camError, setCamError] = useState<string | null>(null)
   const [shot, setShot] = useState<Blob | null>(null)
@@ -236,6 +299,7 @@ function LivenessStep({ onDone }: { onDone: () => void }) {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } })
       streamRef.current = stream
       if (videoRef.current) videoRef.current.srcObject = stream
+      if (bgRef.current) bgRef.current.srcObject = stream
     } catch {
       setCamError('We couldn’t access your camera. Allow camera access in your browser, or upload a clear selfie instead.')
     }
@@ -258,32 +322,39 @@ function LivenessStep({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <StepHeading title="Biometrics Liveness" sub="Face the camera in good light. Remove glasses or hats, and keep your face inside the frame." />
+    <div className="flex flex-1 flex-col gap-[43px]">
+      <StepHeading title="Biometric Liveness Verification" sub="Ensure you are in good lighting. Look directly into the camera frame." />
       <FormError error={submit.error} />
-      <div className="mx-auto mt-2 grid aspect-[4/3] w-full max-w-md place-items-center overflow-hidden rounded-3xl bg-ink">
+      <div className="relative grid h-[330px] w-full place-items-center overflow-hidden rounded-xl bg-panel">
         {preview ? (
-          <img src={preview} alt="Your captured selfie" className="size-full object-cover" />
+          <>
+            <img src={preview} alt="" aria-hidden className="absolute inset-0 size-full scale-110 object-cover opacity-30 blur-md" />
+            <img src={preview} alt="Your captured selfie" className="relative size-[258px] rounded-full border-4 border-[#0f9523] object-cover" />
+          </>
         ) : camError ? (
-          <p className="p-6 text-center text-sm text-white">{camError}</p>
+          <p className="max-w-sm p-6 text-center text-sm text-ink">{camError}</p>
         ) : (
-          <video ref={videoRef} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" aria-label="Camera preview" />
+          <>
+            <video ref={bgRef} autoPlay playsInline muted aria-hidden className="absolute inset-0 size-full scale-110 -scale-x-110 object-cover opacity-30 blur-md" />
+            <video ref={videoRef} autoPlay playsInline muted className="relative size-[258px] -scale-x-100 rounded-full border-4 border-[#0f9523] object-cover" aria-label="Camera preview" />
+          </>
         )}
       </div>
+      <p className="mt-5 text-center text-sm font-medium text-black">{shot ? 'Happy with this photo? Submit it, or retake.' : 'Position your face inside the oval'}</p>
       {camError && !shot && (
-        <label className="mx-auto mt-4 cursor-pointer text-sm font-medium text-brand hover:underline">
+        <label className="mx-auto mt-3 cursor-pointer text-sm font-medium text-brand hover:underline">
           Upload a selfie instead
           <input type="file" accept="image/png,image/jpeg" capture="user" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setShot(f) }} />
         </label>
       )}
-      <div className="mt-auto flex flex-col gap-3 pt-8 sm:flex-row">
+      <div className="mt-auto flex flex-col gap-3 pt-6 sm:flex-row">
         {shot ? (
           <>
-            <Button variant="secondary" size="lg" block onClick={() => { setShot(null); submit.reset() }}><RefreshCcw className="size-4" aria-hidden /> Retake</Button>
-            <Button size="lg" block loading={submit.isPending} onClick={() => submit.mutate(shot, { onSuccess: onDone })}>Submit selfie</Button>
+            <Button variant="secondary" size="lg" block onClick={() => { setShot(null); submit.reset() }}>Retake</Button>
+            <Button size="lg" block loading={submit.isPending} onClick={() => submit.mutate(shot, { onSuccess: onDone })}>Submit</Button>
           </>
         ) : (
-          <Button size="lg" block onClick={capture} disabled={!!camError}><Camera className="size-4" aria-hidden /> Take shot</Button>
+          <Button size="lg" block onClick={capture} disabled={!!camError}>Take shot</Button>
         )}
       </div>
     </div>
@@ -294,10 +365,10 @@ function Approved() {
   const navigate = useNavigate()
   return (
     <div className="m-auto flex max-w-sm flex-col items-center gap-4 text-center">
-      <CheckCircle2 className="size-14 text-success" aria-hidden />
-      <h2 className="text-2xl font-medium">You’re verified</h2>
-      <p className="text-ink-2">Splits, transfers and your salary account are unlocked.</p>
-      <Button size="lg" onClick={() => navigate('/')}>Go to Dashboard</Button>
+      <Icon name="tick-circle-bold" size={56} />
+      <h2 className="text-2xl font-medium text-[#101828]">Identity Approved</h2>
+      <p className="text-muted">Splits, transfers and your dedicated salary account are unlocked.</p>
+      <Button size="lg" onClick={() => navigate('/?setup=1')}>Continue to Setup Checklist</Button>
     </div>
   )
 }
@@ -305,15 +376,15 @@ function Approved() {
 function ApprovedModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const me = useMe()
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      size="sm"
+      size="md"
+      decorated
       title="Identity Approved"
-      description={`Thanks${me.data?.firstName ? `, ${me.data.firstName}` : ''}. Your identity is verified, so you can now run splits and receive salary into PaySplit.`}
-      footer={<Button block onClick={() => { qc.invalidateQueries(); navigate('/') }}>Go to Dashboard</Button>}
+      description="Your BVN and liveness check have been authenticated by the provider."
+      footer={<Button onClick={() => { qc.invalidateQueries(); onOpenChange(false); navigate('/?setup=1') }}>Continue to Setup Checklist</Button>}
     />
   )
 }
